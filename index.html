@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashCards - Изучение языков</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.25);
+            overflow: hidden;
+        }
+
+        header {
+            background: #4a6cf7;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 32px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 15px;
+            background: #f8f9fa;
+            font-size: 18px;
+        }
+
+        .card-container {
+            height: 380px;
+            perspective: 1000px;
+            padding: 30px;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #ffffff, #f0f4ff);
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #4a6cf7, #667eea);
+            color: white;
+            transform: rotateY(180deg);
+            font-size: 26px;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 14px 28px;
+            font-size: 18px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-know {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-know:hover { background: #218838; }
+
+        .btn-dont-know {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-dont-know:hover { background: #c82333; }
+
+        .btn-flip {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-flip:hover { background: #5a6268; }
+
+        .add-form {
+            padding: 25px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+        }
+
+        input, select {
+            padding: 12px;
+            margin: 5px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .deck-info {
+            text-align: center;
+            padding: 10px;
+            font-size: 16px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🃏 FlashCards</h1>
+            <p>Изучай иностранные языки с помощью флеш-карт</p>
+        </header>
+
+        <div class="stats">
+            <div>Всего карт: <strong id="totalCards">0</strong></div>
+            <div>Изучено сегодня: <strong id="learnedToday">0</strong></div>
+        </div>
+
+        <div class="deck-info">
+            <strong>Текущая колода:</strong> 
+            <select id="languageSelect" onchange="changeLanguage()">
+                <option value="en-ru">Английский → Русский</option>
+                <option value="ru-en">Русский → Английский</option>
+                <option value="es-ru">Испанский → Русский</option>
+                <option value="de-ru">Немецкий → Русский</option>
+            </select>
+        </div>
+
+        <div class="card-container" id="cardContainer">
+            <div class="flashcard" id="flashcard" onclick="flipCard()">
+                <div class="card-front" id="front">
+                    Нажмите, чтобы начать
+                </div>
+                <div class="card-back" id="back">
+                    Перевод
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-flip" onclick="flipCard()">Перевернуть карту</button>
+            <button class="btn-know" onclick="markAsKnown()">Знаю ✓</button>
+            <button class="btn-dont-know" onclick="markAsUnknown()">Не знаю ✕</button>
+        </div>
+
+        <!-- Форма добавления новой карты -->
+        <div class="add-form">
+            <h3>Добавить новую карточку</h3>
+            <input type="text" id="word" placeholder="Слово / Фраза" style="width: 45%;">
+            <input type="text" id="translation" placeholder="Перевод" style="width: 45%;">
+            <button onclick="addCard()" style="background:#4a6cf7; color:white; padding:12px 20px;">Добавить карту</button>
+        </div>
+    </div>
+
+    <script>
+        // Пример начальных карточек (можно расширять)
+        let decks = {
+            "en-ru": [
+                { front: "Hello", back: "Привет" },
+                { front: "Thank you", back: "Спасибо" },
+                { front: "Good morning", back: "Доброе утро" },
+                { front: "Water", back: "Вода" },
+                { front: "Friend", back: "Друг" },
+                { front: "Love", back: "Любовь" },
+                { front: "House", back: "Дом" }
+            ],
+            "ru-en": [
+                { front: "Привет", back: "Hello" },
+                { front: "Спасибо", back: "Thank you" },
+                { front: "Доброе утро", back: "Good morning" }
+            ],
+            "es-ru": [
+                { front: "Hola", back: "Привет" },
+                { front: "Gracias", back: "Спасибо" },
+                { front: "Agua", back: "Вода" },
+                { front: "Amigo", back: "Друг" }
+            ],
+            "de-ru": [
+                { front: "Hallo", back: "Привет" },
+                { front: "Danke", back: "Спасибо" },
+                { front: "Wasser", back: "Вода" }
+            ]
+        };
+
+        let currentDeck = "en-ru";
+        let currentCards = [...decks[currentDeck]];
+        let currentIndex = 0;
+        let isFlipped = false;
+        let learnedToday = 0;
+
+        const flashcard = document.getElementById('flashcard');
+        const front = document.getElementById('front');
+        const back = document.getElementById('back');
+        const totalCardsEl = document.getElementById('totalCards');
+        const learnedTodayEl = document.getElementById('learnedToday');
+
+        function updateStats() {
+            totalCardsEl.textContent = currentCards.length;
+            learnedTodayEl.textContent = learnedToday;
+        }
+
+        function showCurrentCard() {
+            if (currentCards.length === 0) {
+                front.textContent = "Колода пуста. Добавьте новые карточки!";
+                back.textContent = "—";
+                return;
+            }
+
+            const card = currentCards[currentIndex];
+            front.textContent = card.front;
+            back.textContent = card.back;
+            isFlipped = false;
+            flashcard.classList.remove('flipped');
+        }
+
+        function flipCard() {
+            if (currentCards.length === 0) return;
+            isFlipped = !isFlipped;
+            flashcard.classList.toggle('flipped');
+        }
+
+        function nextCard() {
+            currentIndex = (currentIndex + 1) % currentCards.length;
+            showCurrentCard();
+        }
+
+        function markAsKnown() {
+            if (currentCards.length === 0) return;
+            learnedToday++;
+            updateStats();
+            nextCard();
+        }
+
+        function markAsUnknown() {
+            if (currentCards.length === 0) return;
+            nextCard();
+        }
+
+        function addCard() {
+            const word = document.getElementById('word').value.trim();
+            const translation = document.getElementById('translation').value.trim();
+
+            if (!word || !translation) {
+                alert("Пожалуйста, заполните оба поля!");
+                return;
+            }
+
+            // Добавляем в текущую колоду
+            decks[currentDeck].push({ front: word, back: translation });
+            currentCards = [...decks[currentDeck]];
+
+            alert(`Карточка добавлена!\n${word} → ${translation}`);
+
+            // Очищаем поля
+            document.getElementById('word').value = '';
+            document.getElementById('translation').value = '';
+
+            updateStats();
+            showCurrentCard();
+        }
+
+        function changeLanguage() {
+            currentDeck = document.getElementById('languageSelect').value;
+            currentCards = [...decks[currentDeck]];
+            currentIndex = 0;
+            learnedToday = 0;
+            updateStats();
+            showCurrentCard();
+        }
+
+        // Инициализация
+        window.onload = function() {
+            updateStats();
+            showCurrentCard();
+        };
+
+        // Дополнительно: нажатие клавиш
+        document.addEventListener('keydown', function(e) {
+            if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                flipCard();
+            }
+            if (e.key === "ArrowRight") {
+                nextCard();
+            }
+        });
+    </script>
+</body>
+</html>
